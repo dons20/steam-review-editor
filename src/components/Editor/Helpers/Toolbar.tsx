@@ -35,7 +35,7 @@ interface ToolbarButtonProps {
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
-  tooltip?: string;
+  tooltip: string;
   testId?: string;
   children: React.ReactNode;
 }
@@ -44,7 +44,7 @@ interface ToolbarActionItem {
   key: string;
   onClick: () => void;
   icon: React.ComponentType;
-  tooltip?: string;
+  tooltip: string;
   testId?: string;
   active?: boolean;
   disabled?: boolean;
@@ -56,6 +56,7 @@ const ToolbarButton: React.FC<ToolbarButtonProps> = ({ onClick, active, disabled
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={tooltip}
       className={`toolbar-button ${active ? "is-active" : ""}`}
       data-testid={testId}
     >

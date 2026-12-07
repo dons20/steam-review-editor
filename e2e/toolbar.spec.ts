@@ -247,6 +247,16 @@ test("covers table insertion toolbar action", async ({ page }) => {
   await gotoApp(page);
 
   await clickToolbar(page, "table");
+  await richTextEditor(page).locator("td").first().click();
+  const tableButtons = page.locator(".table-menu-button");
+  await expect(tableButtons.first()).toBeVisible();
+  for (const button of await tableButtons.all()) {
+    await expect(button).toHaveAttribute("aria-label", /\S/);
+  }
+  await tableButtons.first().hover();
+  const tooltip = page.locator('main [role="tooltip"]', { hasText: "Add Row Above" });
+  await expect(tooltip).toHaveAttribute("aria-hidden", "false");
+  await expect(tooltip).toBeInViewport();
   await openPreview(page);
   await expectMarkupInputToContain(page, "[table]");
 });

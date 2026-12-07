@@ -104,14 +104,14 @@ export default function EditorTabs({ tabs, activeId, onSelect, onAdd, onClose, o
       <div className="editor-tabs__measure" ref={measureRef} aria-hidden="true">
         {tabs.map(tab => <div className="editor-tab" key={tab.id}><FileText size={16} /><span className="editor-tab__title">{tab.title}</span><Pencil size={14} /><X size={15} /></div>)}
       </div>
-      <div className="editor-tabs__visible" role="tablist" aria-label="Review drafts">
+      <div className="editor-tabs__visible" role="group" aria-label="Review drafts">
         {visible.map(tab => (
           <div className={`editor-tab ${tab.id === activeId ? "is-active" : ""}`} key={tab.id} onClick={() => onSelect(tab.id)}>
             <FileText size={16} aria-hidden="true" />
             {renaming === tab.id ? (
               <input autoFocus className="editor-tab__input" aria-label="Tab name" value={title} maxLength={60} onClick={event => event.stopPropagation()} onChange={event => setTitle(event.target.value)} onBlur={finishRename} onKeyDown={event => { if (event.key === "Enter") finishRename(); if (event.key === "Escape") setRenaming(null); }} />
             ) : (
-              <button type="button" className="editor-tab__title" role="tab" aria-selected={tab.id === activeId} onDoubleClick={() => startRename(tab)}>{tab.title}</button>
+              <button type="button" className="editor-tab__title" aria-pressed={tab.id === activeId} onDoubleClick={() => startRename(tab)}>{tab.title}</button>
             )}
             <button type="button" className="editor-tab__icon" title={`Rename ${tab.title}`} aria-label={`Rename ${tab.title}`} onClick={event => { event.stopPropagation(); startRename(tab); }}><Pencil size={14} /></button>
             <button type="button" className="editor-tab__icon" title={`Close ${tab.title}`} aria-label={`Close ${tab.title}`} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={15} /></button>

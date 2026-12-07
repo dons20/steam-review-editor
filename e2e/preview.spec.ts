@@ -50,7 +50,7 @@ test("dark mode controls and descriptions meet default-state contrast", async ({
   for (const id of ["editor-open-templates", "editor-mode-toggle", "editor-open-guide"]) {
     await expectContrast(page.getByTestId(id), "self", 4.5);
   }
-  await expectContrast(page.locator('.editor-tabs__visible [aria-selected="false"]'), "color-mix(in srgb, var(--surface-elevated), white 9%)", 4.5);
+  await expectContrast(page.locator('.editor-tabs__visible [aria-pressed="false"]'), "color-mix(in srgb, var(--surface-elevated), white 9%)", 4.5);
 
   await page.getByTestId("editor-open-guide").click();
   await page.mouse.move(0, 0);

@@ -11,12 +11,12 @@ function Footer() {
     <footer className={classes.root}>
       <div className={classes.iconRow}>
         <Tooltip content="X" position="top">
-          <a href="http://x.com/kcinnovations" target="_none" rel="noopener noreferrer">
+          <a href="http://x.com/kcinnovations" target="_none" rel="noopener noreferrer" aria-label="X">
             <IconBrandX width={36} height={36} className={classes.icon} />
           </a>
         </Tooltip>
         <Tooltip content="GitHub" position="top">
-          <a href="https://github.com/dons20/steam-review-editor" target="_none" rel="noopener noreferrer">
+          <a href="https://github.com/dons20/steam-review-editor" target="_none" rel="noopener noreferrer" aria-label="GitHub">
             <IconStack
               size={36}
               layers={[
@@ -28,7 +28,7 @@ function Footer() {
           </a>
         </Tooltip>
         <Tooltip content="Changelog" position="top">
-          <a href="https://github.com/dons20/steam-review-editor/releases" target="_blank" rel="noopener noreferrer">
+          <a href="https://github.com/dons20/steam-review-editor/releases" target="_blank" rel="noopener noreferrer" aria-label="Changelog">
             <IconClipboardList width={36} height={36} className={classes.icon} />
           </a>
         </Tooltip>

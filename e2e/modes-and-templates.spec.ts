@@ -182,16 +182,16 @@ test("selects a tab from its surface without selecting it from its controls", as
   await gotoApp(page);
   await page.getByRole("button", { name: "New tab" }).click();
 
-  const firstTab = page.getByRole("tab", { name: "Review 1" });
+  const firstTab = page.getByRole("button", { name: "Review 1", exact: true });
   const firstSurface = page.locator(".editor-tab").filter({ has: firstTab });
   await firstSurface.locator("svg").first().click();
-  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+  await expect(firstTab).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Rename Review 2" }).click();
-  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+  await expect(firstTab).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Tab name").press("Escape");
   await page.getByRole("button", { name: "Close Review 2" }).click();
-  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+  await expect(firstTab).toHaveAttribute("aria-pressed", "true");
 });
 
 test("positions the tab menu by its trigger and keeps it inside the viewport", async ({ page }) => {

@@ -186,6 +186,7 @@ const BubbleMenuContent = () => {
           <button
             type="button"
             onClick={handleAddLink}
+            aria-label="Link"
             className={`bubble-menu-button ${editor.isActive("link") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-link"
           >
@@ -203,6 +204,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("bold") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-bold"
+            aria-label="Bold"
           >
             <Bold size={16} />
           </button>
@@ -218,6 +220,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("italic") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-italic"
+            aria-label="Italic"
           >
             <Italic size={16} />
           </button>
@@ -233,6 +236,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("underline") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-underline"
+            aria-label="Underline"
           >
             <Underline size={16} />
           </button>
@@ -248,6 +252,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("strike") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-strikethrough"
+            aria-label="Strikethrough"
           >
             <Strikethrough size={16} />
           </button>
@@ -263,6 +268,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("spoiler") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-spoiler"
+            aria-label="Spoiler"
           >
             <EyeOff size={16} />
           </button>
