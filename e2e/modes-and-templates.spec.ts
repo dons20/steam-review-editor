@@ -82,3 +82,39 @@ test("inserts templates and handles replacement confirmation", async ({ page }) 
   await expect(markupInput(page)).toContainText("[h2]Ratings Breakdown[/h2]");
   await expect(markupInput(page)).toContainText("[table]");
 });
+
+test("selects a tab from its surface without selecting it from its controls", async ({ page }) => {
+  await gotoApp(page);
+  await page.getByRole("button", { name: "New tab" }).click();
+
+  const firstTab = page.getByRole("tab", { name: "Review 1" });
+  const firstSurface = page.locator(".editor-tab").filter({ has: firstTab });
+  await firstSurface.locator("svg").first().click();
+  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("button", { name: "Rename Review 2" }).click();
+  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+  await page.getByLabel("Tab name").press("Escape");
+  await page.getByRole("button", { name: "Close Review 2" }).click();
+  await expect(firstTab).toHaveAttribute("aria-selected", "true");
+});
+
+test("positions the tab menu by its trigger and keeps it inside the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await gotoApp(page);
+  await page.getByRole("button", { name: "More tabs" }).click();
+
+  const controls = page.locator(".editor-tabs__split");
+  const menu = page.locator(".editor-tabs__menu");
+  await expect.poll(async () => {
+    const anchor = await controls.boundingBox();
+    const dropdown = await menu.boundingBox();
+    return Math.abs(dropdown!.x - anchor!.x);
+  }).toBeLessThan(2);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(async () => {
+    const dropdown = await menu.boundingBox();
+    return dropdown!.x >= 0 && dropdown!.x + dropdown!.width <= 320;
+  }).toBe(true);
+});

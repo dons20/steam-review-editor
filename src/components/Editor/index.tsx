@@ -7,6 +7,8 @@ import { steamBBCodeToHtml } from "util/steamBBCodeToHtml";
 import { useModalTheme } from "util/ThemeContext";
 import TiptapEditor from "./BaseEditor";
 import type { Template } from "components/TemplateModal/templates";
+import EditorTabs from "./EditorTabs";
+import { createEditorTab, loadEditorTabs, TABS_STORAGE_KEY, type EditorTab, type EditorTabsState } from "./editorTabs";
 
 const HelpModal = React.lazy(() => import("components/HelpModal"));
 const TemplateModal = React.lazy(() => import("components/TemplateModal"));
@@ -15,100 +17,76 @@ export type EditorMode = "rich-text" | "markup";
 
 /** Defines the core editor component */
 function ReviewEditor() {
-  // Lazy initializer — reads localStorage *before* first render so TipTap
-  // gets the saved content on mount (useEffect fires too late).
-  const [initialContent, setInitialContent] = useState<string>(() => {
-    const saved = localStorage.getItem("content");
-    if (!saved) return "";
-    try {
-      return JSON.parse(saved);
-    } catch {
-      trackError("localstorage", "content-parse-error", "Saved editor content could not be parsed");
-      return saved;
-    }
-  });
-  const [editorMode, setEditorMode] = useState<EditorMode>("rich-text");
-  const [markupText, setMarkupText] = useState<string>(() => {
-    return localStorage.getItem("content-markup") ?? "";
-  });
+  const [tabsState, setTabsState] = useState<EditorTabsState>(() => loadEditorTabs(localStorage));
+  const tabsRef = useRef(tabsState);
+  const activeTab = tabsState.tabs.find(tab => tab.id === tabsState.activeId)!;
+  const editorMode = activeTab.mode;
+  const markupText = activeTab.markup;
   const { setHTMLContent } = useContext<AppContextType>(AppContext);
-
-  const latestHtmlRef = React.useRef<string>("");
-
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasTrackedStartRef = useRef(false);
-
   const [showSaved, setShowSaved] = useState(false);
 
-  /** Fires debounced auto-save and shows a toast when the timer expires */
-  const scheduleAutoSave = useCallback((key: string, value: string) => {
-    setShowSaved(false);
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
+  const persistTabs = useCallback(() => {
+    try {
+      localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(tabsRef.current));
+      return true;
+    } catch {
+      trackError("localstorage", "save-content-failed", "Unable to save review drafts locally");
+      return false;
     }
-    if (hideTimerRef.current) {
-      clearTimeout(hideTimerRef.current);
+  }, []);
+
+  const updateTabs = useCallback((next: EditorTabsState, immediate = false) => {
+    tabsRef.current = next;
+    setTabsState(next);
+    setShowSaved(false);
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    if (immediate) {
+      persistTabs();
+      return;
     }
     saveTimerRef.current = setTimeout(() => {
-      try {
-        localStorage.setItem(key, value);
+      if (persistTabs()) {
         setShowSaved(true);
-
-        // Hide the saved indicator after 3 seconds
         hideTimerRef.current = setTimeout(() => setShowSaved(false), 3000);
-      } catch {
-        const reason = key === "content" ? "save-content-failed" : "save-markup-failed";
-        trackError("localstorage", reason, "Unable to save review draft locally");
       }
     }, 2000);
-  }, []);
+  }, [persistTabs]);
+
+  const updateActiveTab = useCallback((changes: Partial<EditorTab>, immediate = false) => {
+    const state = tabsRef.current;
+    updateTabs({ ...state, tabs: state.tabs.map(tab => tab.id === state.activeId ? { ...tab, ...changes } : tab) }, immediate);
+  }, [updateTabs]);
 
   useEffect(() => {
     trackOncePerSession("core-editor-loaded", "Editor ready");
-
-    const hasSavedDraft = Boolean(initialContent.replace(/<[^>]+>/g, "").trim() || markupText.trim());
+    const hasSavedDraft = tabsRef.current.tabs.some(tab => Boolean(tab.html.replace(/<[^>]+>/g, "").trim() || tab.markup.trim()));
     if (hasSavedDraft) {
       trackOncePerSession("funnel-review-resumed", "Resumed a saved review draft");
     }
-
-    const handleClearAll = () => {
-      // Cancel any pending debounced save so the old content is never written back.
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      if (hideTimerRef.current) {
-        clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = null;
-      }
-      latestHtmlRef.current = "";
-      try {
-        localStorage.removeItem("content");
-        localStorage.removeItem("content-markup");
-      } catch {
-        // ignore storage access errors
-      }
-    };
-
+    const handleClearAll = () => updateActiveTab({ html: "", markup: "" }, true);
     window.addEventListener("steameditor:clearall", handleClearAll);
-
+    window.addEventListener("pagehide", persistTabs);
     return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-      if (hideTimerRef.current) {
-        clearTimeout(hideTimerRef.current);
-      }
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      persistTabs();
       window.removeEventListener("steameditor:clearall", handleClearAll);
+      window.removeEventListener("pagehide", persistTabs);
     };
-  }, []);
+  }, [persistTabs, updateActiveTab]);
+
+  useEffect(() => {
+    setHTMLContent(activeTab.mode === "markup" ? steamBBCodeToHtml(activeTab.markup) : activeTab.html);
+  }, [activeTab.id, setHTMLContent]);
 
   const handleUpdate = useCallback(
     (html: string) => {
-      latestHtmlRef.current = html;
       setHTMLContent(html);
-      scheduleAutoSave("content", html);
+      updateActiveTab({ html });
 
       const plainText = html.replace(/<[^>]+>/g, " ").trim();
       if (plainText && !hasTrackedStartRef.current) {
@@ -116,7 +94,7 @@ function ReviewEditor() {
         trackOncePerSession("funnel-review-started", "Started writing a review");
       }
     },
-    [setHTMLContent, scheduleAutoSave]
+    [setHTMLContent, updateActiveTab]
   );
 
   const toggleMode = useCallback(() => {
@@ -127,37 +105,32 @@ function ReviewEditor() {
 
     try {
       if (editorMode === "rich-text") {
-        const bbcode = cleanBBCode(htmlToSteamBBCode(latestHtmlRef.current));
-        setMarkupText(bbcode);
-        setEditorMode("markup");
+        const bbcode = cleanBBCode(htmlToSteamBBCode(activeTab.html));
+        updateActiveTab({ markup: bbcode, mode: "markup" }, true);
       } else {
         const html = steamBBCodeToHtml(markupText);
-        setInitialContent(html);
         setHTMLContent(html);
-        latestHtmlRef.current = html;
-        setEditorMode("rich-text");
+        updateActiveTab({ html, mode: "rich-text" }, true);
       }
     } catch {
       const reason = editorMode === "rich-text" ? "html-to-bbcode-error" : "bbcode-to-html-error";
       trackError("conversion", reason, "Editor mode conversion failed");
     }
-  }, [editorMode, markupText, setHTMLContent]);
+  }, [editorMode, markupText, activeTab.html, setHTMLContent, updateActiveTab]);
 
   const handleMarkupChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       const value = e.target.value;
-      setMarkupText(value);
-
       try {
         const html = steamBBCodeToHtml(value);
         setHTMLContent(html);
+        updateActiveTab({ markup: value, html });
       } catch {
+        updateActiveTab({ markup: value });
         trackError("conversion", "bbcode-to-html-error", "Steam BBCode conversion failed");
       }
-
-      scheduleAutoSave("content-markup", value);
     },
-    [setHTMLContent, scheduleAutoSave]
+    [setHTMLContent, updateActiveTab]
   );
 
   const isMarkup = editorMode === "markup";
@@ -166,7 +139,7 @@ function ReviewEditor() {
   const [showTemplates, setShowTemplates] = useState(false);
   const { modalTheme } = useModalTheme();
 
-  const hasContent = isMarkup ? markupText.trim() !== "" : latestHtmlRef.current.replace(/<[^>]+>/g, "").trim() !== "";
+  const hasContent = isMarkup ? markupText.trim() !== "" : activeTab.html.replace(/<[^>]+>/g, "").trim() !== "";
 
   const handleTemplateInsert = useCallback(
     (template: Template) => {
@@ -174,20 +147,36 @@ function ReviewEditor() {
       const html = template.html;
       if (isMarkup) {
         const bbcode = cleanBBCode(htmlToSteamBBCode(html));
-        setMarkupText(bbcode);
         setHTMLContent(html);
-        scheduleAutoSave("content-markup", bbcode);
+        updateActiveTab({ html, markup: bbcode });
       } else {
-        setInitialContent(html);
         setHTMLContent(html);
-        latestHtmlRef.current = html;
-        scheduleAutoSave("content", html);
+        updateActiveTab({ html });
         setContentKey(k => k + 1);
       }
       setShowTemplates(false);
     },
-    [isMarkup, setHTMLContent, scheduleAutoSave]
+    [isMarkup, setHTMLContent, updateActiveTab]
   );
+
+  const selectTab = (id: string) => updateTabs({ ...tabsRef.current, activeId: id }, true);
+  const addTab = () => {
+    const tab = createEditorTab(`Review ${tabsRef.current.tabs.length + 1}`);
+    updateTabs({ tabs: [...tabsRef.current.tabs, tab], activeId: tab.id }, true);
+  };
+  const closeTab = (id: string) => {
+    const state = tabsRef.current;
+    const tab = state.tabs.find(item => item.id === id);
+    if (!tab || ((tab.html && tab.html !== "<p></p>") || tab.markup.trim()) && !window.confirm(`Close "${tab.title}" and delete its draft?`)) return;
+    const remaining = state.tabs.filter(item => item.id !== id);
+    if (!remaining.length) remaining.push(createEditorTab("Review 1"));
+    const index = state.tabs.findIndex(item => item.id === id);
+    updateTabs({ tabs: remaining, activeId: state.activeId === id ? remaining[Math.min(index, remaining.length - 1)].id : state.activeId }, true);
+  };
+  const renameTab = (id: string, title: string) => {
+    const state = tabsRef.current;
+    updateTabs({ ...state, tabs: state.tabs.map(tab => tab.id === id ? { ...tab, title } : tab) }, true);
+  };
 
   return (
     <div className={`editor__root ${isMarkup ? "markup" : ""}`} data-theme={modalTheme}>
@@ -250,6 +239,8 @@ function ReviewEditor() {
         </div>
       </div>
 
+      <EditorTabs tabs={tabsState.tabs} activeId={tabsState.activeId} onSelect={selectTab} onAdd={addTab} onClose={closeTab} onRename={renameTab} />
+
       <React.Suspense fallback={null}>
         <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
       </React.Suspense>
@@ -263,7 +254,7 @@ function ReviewEditor() {
         />
       </React.Suspense>
 
-      {!isMarkup && <TiptapEditor key={contentKey} content={initialContent} onUpdate={handleUpdate} />}
+      {!isMarkup && <TiptapEditor documentKey={`${activeTab.id}:${contentKey}`} content={activeTab.html} onUpdate={handleUpdate} />}
 
       {isMarkup && (
         <div className="markup-editor-wrapper">

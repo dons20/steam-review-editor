@@ -60,7 +60,7 @@
     box-shadow 0.2s ease;
   display: grid;
   font-size: 18px;
-  grid-template-rows: 50px 60px 1fr;
+  grid-template-rows: 50px 39px 60px 1fr;
   grid-template-columns: 100%;
   max-width: breakpoints.$breakpoint-large;
   min-height: 61vh;
@@ -69,7 +69,7 @@
   white-space: pre-wrap;
 
   &.markup {
-    grid-template-rows: 50px auto;
+    grid-template-rows: 50px 39px auto;
   }
 
   &:focus {
