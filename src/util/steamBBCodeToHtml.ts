@@ -174,16 +174,18 @@ export function steamBBCodeToHtml(bbcode: string): string {
 
   // Steam Store URL embed: [url=...store.steampowered.com/app/ID/...]...[/url]
   text = text.replace(
-    /\[url=["']?https?:\/\/store\.steampowered\.com\/app\/([\d]+)\/?[^\]]*["']?\][\s\S]*?\[\/url\]/gi,
-    (_match, appid: string) => {
+    /\[url=["']?https?:\/\/store\.steampowered\.com\/app\/([\d]+)\/?[^\]]*["']?\]([\s\S]*?)\[\/url\]/gi,
+    (match, appid: string, label: string) => {
+      if (!/^\s*https?:\/\//i.test(label)) return match;
       return addBlock(buildStoreEmbedHtml(appid));
     }
   );
 
   // Steam Workshop URL embed: [url=...steamcommunity.com/sharedfiles/filedetails/?id=ID...]...[/url]
   text = text.replace(
-    /\[url=["']?https?:\/\/steamcommunity\.com\/sharedfiles\/filedetails\/\?id=([\d]+)[^\]]*["']?\][\s\S]*?\[\/url\]/gi,
-    (_match, workshopid: string) => {
+    /\[url=["']?https?:\/\/steamcommunity\.com\/sharedfiles\/filedetails\/\?id=([\d]+)[^\]]*["']?\]([\s\S]*?)\[\/url\]/gi,
+    (match, workshopid: string, label: string) => {
+      if (!/^\s*https?:\/\//i.test(label)) return match;
       return addBlock(buildWorkshopEmbedHtml(workshopid));
     }
   );
