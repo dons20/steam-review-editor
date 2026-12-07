@@ -10,6 +10,101 @@ import {
 } from "./helpers/editor";
 import { expectMarkupPreviewToContain, expectPreviewHtmlToContain, openPreview } from "./helpers/preview";
 
+test("keeps mode and save status above the actions on small screens", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await gotoApp(page);
+
+  const checkLayout = async (expectSaved: boolean) => {
+    for (const width of [320, 375, 480, 481, 510, 520, 575, 576, 600, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const boxes = await page.locator(".editor-mode-bar").evaluate((bar) => {
+        const rect = (selector: string) => {
+          const element = bar.querySelector(selector);
+          if (!element) throw new Error(`Missing ${selector}`);
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        };
+        return {
+          bar: bar.getBoundingClientRect().toJSON(),
+          label: rect(".editor-mode-label"),
+          labelLines: (() => {
+            const label = bar.querySelector(".editor-mode-label");
+            if (!label) throw new Error("Missing mode label");
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return range.getClientRects().length;
+          })(),
+          saved: bar.querySelector(".editor-save-indicator") ? rect(".editor-save-indicator") : null,
+          saveText: (() => {
+            const text = bar.querySelector(".save-text");
+            if (!(text instanceof HTMLElement)) return null;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return {
+              text: text.innerText.trim().replace(/\s+/g, " "),
+              lines: Array.from(range.getClientRects(), ({ left, right, top, bottom }) => ({ left, right, top, bottom })),
+            };
+          })(),
+          actions: rect(".editor-mode-bar__actions"),
+          templates: rect('[data-testid="editor-open-templates"]'),
+          toggle: rect('[data-testid="editor-mode-toggle"]'),
+          help: rect('[data-testid="editor-open-guide"]'),
+        };
+      });
+
+      expect(Boolean(boxes.saved)).toBe(expectSaved);
+      expect(Boolean(boxes.saveText)).toBe(expectSaved);
+      expect(boxes.labelLines, `mode label at ${width}px`).toBe(1);
+      if (boxes.saved && boxes.saveText) {
+        expect(boxes.label.right).toBeLessThanOrEqual(boxes.saved.left);
+        expect(boxes.saveText.text).toBe("All changes saved");
+        expect(boxes.saveText.lines.length).toBeGreaterThan(0);
+        for (const line of boxes.saveText.lines) {
+          expect(line.top).toBeCloseTo(boxes.saveText.lines[0].top, 0);
+          expect(line.bottom).toBeCloseTo(boxes.saveText.lines[0].bottom, 0);
+          expect(line.left).toBeGreaterThanOrEqual(boxes.saved.left);
+          expect(line.right).toBeLessThanOrEqual(boxes.saved.right);
+          expect(line.right).toBeLessThanOrEqual(boxes.bar.right);
+        }
+      }
+      expect(boxes.templates.right).toBeLessThanOrEqual(boxes.toggle.left);
+      expect(boxes.toggle.right).toBeLessThanOrEqual(boxes.help.left);
+      expect(boxes.actions.right).toBeLessThanOrEqual(boxes.bar.right);
+      if (width <= 575) {
+        expect(boxes.templates.left).toBeCloseTo(boxes.label.left, 1);
+        expect(boxes.actions.top).toBeGreaterThanOrEqual(boxes.label.bottom);
+        if (boxes.saved) expect(boxes.actions.top).toBeGreaterThanOrEqual(boxes.saved.bottom);
+      } else {
+        if (boxes.saved) expect(boxes.saved.right).toBeLessThanOrEqual(boxes.actions.left);
+        expect(boxes.label.right).toBeLessThanOrEqual(boxes.actions.left);
+        expect(boxes.actions.top).toBeLessThan(boxes.label.bottom);
+      }
+      const tabsBox = await page.locator(".editor-tabs").boundingBox();
+      expect(boxes.actions.bottom).toBeLessThanOrEqual(tabsBox!.y);
+    }
+  };
+
+  await checkLayout(false);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByTestId("editor-open-templates").click();
+  await expect(page.getByTestId("template-modal")).toBeVisible();
+  await page.getByTestId("template-modal-close").click();
+  await page.getByTestId("editor-open-guide").click();
+  await expect(page.getByTestId("guide-modal")).toBeVisible();
+  await page.getByTestId("guide-modal-close").click();
+  await typeInEditor(page, "Draft");
+  await expect(page.getByTestId("editor-save-indicator")).toBeVisible();
+  await checkLayout(true);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await switchToMarkup(page);
+  await checkLayout(false);
+  await markupInput(page).fill("Draft in markup");
+  await expect(page.getByTestId("editor-save-indicator")).toBeVisible();
+  await checkLayout(true);
+  await switchToRichText(page);
+  await expect(richTextEditor(page)).toContainText("Draft in markup");
+});
+
 test("round-trips between rich text and markup mode and keeps preview content in sync", async ({ page }) => {
   await gotoApp(page);
 

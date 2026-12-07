@@ -1,5 +1,7 @@
 @use "../../assets/styles/breakpoints";
 
+$mode-bar-breakpoint: 575px;
+
 // ── Editor theme tokens ──────────────────────────────────────────────────────
 .editor__root {
   --accent-color: var(--color-sky-600);
@@ -70,6 +72,14 @@
 
   &.markup {
     grid-template-rows: 50px 39px auto;
+  }
+
+  @media only screen and (max-width: $mode-bar-breakpoint) {
+    grid-template-rows: auto 39px 60px 1fr;
+
+    &.markup {
+      grid-template-rows: auto 39px auto;
+    }
   }
 
   &:focus {
@@ -1138,9 +1148,10 @@
 
 // ── Editor Mode Bar ──────────────────────────────────────────────────────
 .editor-mode-bar {
-  display: flex;
+  display: grid;
   align-items: center;
-  justify-content: space-between;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 6px;
   padding: 0.35rem 0.75rem;
   background: var(--ed-modebar-bg);
   transition:
@@ -1160,18 +1171,31 @@
   &__actions {
     display: flex;
     align-items: center;
+    grid-column: 3;
     gap: 6px;
+  }
+
+  @media only screen and (max-width: $mode-bar-breakpoint) {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+
+    &__actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
   }
 
   .editor-save-indicator {
     display: flex;
     align-items: center;
+    grid-column: 2;
     gap: 4px;
     font-size: 0.72rem;
     font-weight: 500;
     color: var(--ed-success-color);
     margin-right: 4px;
     user-select: none;
+    white-space: nowrap;
     animation: fade-in-up 0.2s ease-out forwards;
 
     @keyframes fade-in-up {
@@ -1187,12 +1211,6 @@
 
     .save-icon {
       stroke-width: 2.5px;
-    }
-
-    @media only screen and (max-width: 480px) {
-      .save-text-main {
-        display: none;
-      }
     }
   }
 

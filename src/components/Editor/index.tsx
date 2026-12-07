@@ -182,16 +182,13 @@ function ReviewEditor() {
     <div className={`editor__root ${isMarkup ? "markup" : ""}`} data-theme={modalTheme}>
       <div className="editor-mode-bar">
         <span className="editor-mode-label">{isMarkup ? "Markup Mode" : "Rich Text Mode"}</span>
+        {showSaved && (
+          <div className="editor-save-indicator" data-testid="editor-save-indicator">
+            <Check size={14} className="save-icon" />
+            <span className="save-text">All changes saved</span>
+          </div>
+        )}
         <div className="editor-mode-bar__actions">
-          {showSaved && (
-            <div className="editor-save-indicator" data-testid="editor-save-indicator">
-              <Check size={14} className="save-icon" />
-              <span className="save-text">
-                <span className="save-text-main">All changes </span>
-                saved
-              </span>
-            </div>
-          )}
           <div className="tooltip-wrapper">
             <button
               type="button"

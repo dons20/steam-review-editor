@@ -15,8 +15,12 @@
   justify-content: center;
   position: relative;
 
-  @media (max-width: breakpoints.$breakpoint-medium) {
+  @media (max-width: 850px) {
     justify-content: flex-start;
+  }
+
+  @media (max-width: breakpoints.$breakpoint-medium) {
+    padding-right: 4rem;
   }
 }
 
@@ -60,10 +64,16 @@
   font-variant: normal;
 }
 
-@media only screen and (min-width: breakpoints.$breakpoint-small) {
+@media only screen and (max-width: 400px) {
+  .title {
+    letter-spacing: 3px;
+  }
+}
+
+@media only screen and (min-width: 640px) {
   .main {
     font-size: 3rem;
-    padding: 2rem 1.5rem;
+    padding-block: 2rem;
   }
 }
 
