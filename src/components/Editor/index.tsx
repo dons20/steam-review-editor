@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState, useContext, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useContext, useCallback } from "react";
 import { trackError, trackEvent, trackOncePerSession } from "util/analytics";
 import { htmlToSteamBBCode, cleanBBCode } from "util/htmlToSteamBBCode";
 import { AppContext, type AppContextType } from "components/Content";
-import { ArrowLeftRight, CircleHelp, Check, LayoutTemplate } from "lucide-react";
+import { ArrowLeftRight, CircleHelp, Check, LayoutTemplate, PanelTop } from "lucide-react";
 import { steamBBCodeToHtml } from "util/steamBBCodeToHtml";
 import { useModalTheme } from "util/ThemeContext";
 import TiptapEditor from "./BaseEditor";
@@ -15,9 +15,19 @@ const TemplateModal = React.lazy(() => import("components/TemplateModal"));
 
 export type EditorMode = "rich-text" | "markup";
 
+const SCROLLABLE_EDITOR_KEY = "editor-scrollable";
+
 /** Defines the core editor component */
 function ReviewEditor() {
   const [tabsState, setTabsState] = useState<EditorTabsState>(() => loadEditorTabs(localStorage));
+  const [scrollable, setScrollable] = useState(() => {
+    try {
+      return localStorage.getItem(SCROLLABLE_EDITOR_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const markupRef = useRef<HTMLTextAreaElement>(null);
   const tabsRef = useRef(tabsState);
   const activeTab = tabsState.tabs.find(tab => tab.id === tabsState.activeId)!;
   const editorMode = activeTab.mode;
@@ -134,6 +144,36 @@ function ReviewEditor() {
   );
 
   const isMarkup = editorMode === "markup";
+  useLayoutEffect(() => {
+    const textarea = markupRef.current;
+    if (!textarea) return;
+    const resize = () => {
+      const scrollTop = textarea.scrollTop;
+      textarea.style.height = "auto";
+      textarea.style.height = `${textarea.scrollHeight}px`;
+      textarea.scrollTop = scrollTop;
+    };
+    resize();
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.clientWidth !== width) {
+        width = textarea.clientWidth;
+        resize();
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [isMarkup, markupText, scrollable]);
+
+  const toggleScrollable = () => {
+    const next = !scrollable;
+    setScrollable(next);
+    try {
+      localStorage.setItem(SCROLLABLE_EDITOR_KEY, String(next));
+    } catch {
+      trackError("localstorage", "save-editor-scroll-setting-failed", "Unable to save editor scroll setting");
+    }
+  };
   const [contentKey, setContentKey] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -179,7 +219,7 @@ function ReviewEditor() {
   };
 
   return (
-    <div className={`editor__root ${isMarkup ? "markup" : ""}`} data-theme={modalTheme}>
+    <div className={`editor__root ${isMarkup ? "markup" : ""} ${scrollable ? "editor__root--scrollable" : ""}`} data-theme={modalTheme}>
       <div className="editor-mode-bar">
         <span className="editor-mode-label">{isMarkup ? "Markup Mode" : "Rich Text Mode"}</span>
         {showSaved && (
@@ -222,6 +262,19 @@ function ReviewEditor() {
             <button
               type="button"
               className="help-btn"
+              data-testid="editor-scroll-toggle"
+              onClick={toggleScrollable}
+              aria-label="Scrollable editor"
+              aria-pressed={scrollable}
+            >
+              <PanelTop size={15} />
+            </button>
+            <span className="action-tooltip">Scrollable editor</span>
+          </div>
+          <div className="tooltip-wrapper">
+            <button
+              type="button"
+              className="help-btn"
               data-testid="editor-open-guide"
               onClick={() => {
                 trackEvent("core-help-opened", "Opened the editor guide");
@@ -256,6 +309,7 @@ function ReviewEditor() {
       {isMarkup && (
         <div className="markup-editor-wrapper">
           <textarea
+            ref={markupRef}
             className="markup-editor-textarea"
             data-testid="editor-markup-input"
             value={markupText}

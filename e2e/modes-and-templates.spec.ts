@@ -10,6 +10,44 @@ import {
 } from "./helpers/editor";
 import { expectMarkupPreviewToContain, expectPreviewHtmlToContain, openPreview } from "./helpers/preview";
 
+test("limits editor height by default and remembers the scroll preference in both modes", async ({ page }) => {
+  await page.goto("/");
+  const toggle = page.getByTestId("editor-scroll-toggle");
+  const richText = richTextEditor(page);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await richText.fill(Array.from({ length: 100 }, (_, index) => `Line ${index}`).join("\n"));
+
+  const dimensions = (element: HTMLElement) => ({ height: element.clientHeight, scrollHeight: element.scrollHeight });
+  const bounded = await richText.evaluate(dimensions);
+  expect(bounded.scrollHeight).toBeGreaterThan(bounded.height);
+  expect(bounded.height).toBeLessThanOrEqual(800 * 0.6);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const expanded = await richText.evaluate(dimensions);
+  expect(expanded.height).toBeGreaterThan(bounded.height);
+  expect(expanded.scrollHeight).toBe(expanded.height);
+
+  await switchToMarkup(page);
+  const markup = markupInput(page);
+  await markup.fill(Array.from({ length: 100 }, (_, index) => `Line ${index} ${"long review text ".repeat(10)}`).join("\n"));
+  const expandedMarkup = await markup.evaluate(dimensions);
+  expect(expandedMarkup.scrollHeight).toBe(expandedMarkup.height);
+  await page.setViewportSize({ width: 500, height: 720 });
+  await expect.poll(async () => {
+    const size = await markup.evaluate(dimensions);
+    return size.scrollHeight - size.height;
+  }).toBe(0);
+  await toggle.click();
+  const boundedMarkup = await markup.evaluate(dimensions);
+  expect(boundedMarkup.scrollHeight).toBeGreaterThan(boundedMarkup.height);
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(markup).toHaveValue(/Line 99/);
+  expect((await markup.evaluate(dimensions)).scrollHeight).toBe((await markup.evaluate(dimensions)).height);
+});
+
 test("keeps mode and save status above the actions on small screens", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await gotoApp(page);
@@ -197,6 +235,10 @@ test("selects a tab from its surface without selecting it from its controls", as
 test("positions the tab menu by its trigger and keeps it inside the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 });
   await gotoApp(page);
+  await expect(page.getByRole("button", { name: "More tabs" })).toBeHidden();
+  for (let count = 0; count < 30 && !(await page.getByRole("button", { name: "More tabs" }).isVisible()); count++) {
+    await page.getByRole("button", { name: "New tab" }).click();
+  }
   await page.getByRole("button", { name: "More tabs" }).click();
 
   const controls = page.locator(".editor-tabs__split");
@@ -212,4 +254,38 @@ test("positions the tab menu by its trigger and keeps it inside the viewport", a
     const dropdown = await menu.boundingBox();
     return dropdown!.x >= 0 && dropdown!.x + dropdown!.width <= 320;
   }).toBe(true);
+  await page.getByRole("textbox", { name: "Search tabs" }).fill("Review 1");
+  await menu.getByRole("button", { name: "Review 1", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Review 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("shows the tab menu only while tabs overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gotoApp(page);
+  const moreTabs = page.getByRole("button", { name: "More tabs" });
+  await expect(moreTabs).toBeHidden();
+  for (let count = 0; count < 10 && !(await moreTabs.isVisible()); count++) {
+    await page.getByRole("button", { name: "New tab" }).click();
+  }
+  await moreTabs.click();
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect(moreTabs).toBeHidden();
+  await expect(page.locator(".editor-tabs__menu")).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(moreTabs).toHaveAttribute("aria-expanded", "false");
+});
+
+test("keeps tabs visible when they just fit beside the new tab button", async ({ page }) => {
+  await gotoApp(page);
+  await page.getByRole("button", { name: "New tab" }).click();
+  const row = page.locator(".editor-tabs");
+  const fitWidth = await row.evaluate(element => {
+    const tabs = Array.from(element.querySelectorAll<HTMLElement>(".editor-tabs__measure .editor-tab"));
+    return tabs.reduce((total, tab) => total + tab.offsetWidth + 6, 49);
+  });
+  await row.evaluate((element, width) => { element.style.width = `${width}px`; }, fitWidth);
+  await expect(page.getByRole("button", { name: "More tabs" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Review 1", exact: true })).toBeVisible();
+  await row.evaluate((element, width) => { element.style.width = `${width - 1}px`; }, fitWidth);
+  await expect(page.getByRole("button", { name: "More tabs" })).toBeVisible();
 });

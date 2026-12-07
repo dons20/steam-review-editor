@@ -30,8 +30,9 @@ export default function EditorTabs({ tabs, activeId, onSelect, onAdd, onClose, o
     const measure = measureRef.current;
     if (!row || !measure) return;
     const calculate = () => {
-      const available = Math.max(0, row.clientWidth - 82);
       const widths = Array.from(measure.children, element => (element as HTMLElement).offsetWidth + 6);
+      const allTabsFit = widths.reduce((total, width) => total + width, 0) <= Math.max(0, row.clientWidth - 49);
+      const available = Math.max(0, row.clientWidth - (allTabsFit ? 49 : 76));
       const selected: string[] = [];
       let used = 0;
       tabs.forEach((tab, index) => {
@@ -99,6 +100,10 @@ export default function EditorTabs({ tabs, activeId, onSelect, onAdd, onClose, o
   const hidden = tabs.filter(tab => !visibleIds.includes(tab.id));
   const filtered = hidden.filter(tab => tab.title.toLowerCase().includes(search.toLowerCase()));
 
+  useEffect(() => {
+    if (!hidden.length) setOpen(false);
+  }, [hidden.length]);
+
   return (
     <div className="editor-tabs" ref={rowRef}>
       <div className="editor-tabs__measure" ref={measureRef} aria-hidden="true">
@@ -121,9 +126,9 @@ export default function EditorTabs({ tabs, activeId, onSelect, onAdd, onClose, o
       <div className="editor-tabs__controls" ref={menuRef}>
         <div className="editor-tabs__split">
           <button type="button" title="New tab" aria-label="New tab" onClick={onAdd}><Plus size={19} /></button>
-          <button type="button" title="More tabs" aria-label="More tabs" aria-expanded={open} aria-haspopup="true" onClick={() => { setOpen(!open); setSearch(""); }}><ChevronDown size={16} /></button>
+          {hidden.length > 0 && <button type="button" title="More tabs" aria-label="More tabs" aria-expanded={open} aria-haspopup="true" onClick={() => { setOpen(!open); setSearch(""); }}><ChevronDown size={16} /></button>}
         </div>
-        {open && (
+        {open && hidden.length > 0 && (
           <div className="editor-tabs__menu" ref={dropdownRef}>
             <label className="editor-tabs__search"><Search size={16} /><input autoFocus placeholder="Search tabs..." aria-label="Search tabs" value={search} onChange={event => setSearch(event.target.value)} /></label>
             <div className="editor-tabs__results">
