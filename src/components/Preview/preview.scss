@@ -801,10 +801,10 @@ $primary-font: "Motiva Sans Test", "Raleway", sans-serif;
 
   .preview-action-btn {
     align-items: center;
-    background: transparent;
+    background: var(--color-steam-blue-900);
     border: 1px solid transparent;
     border-radius: 4px;
-    color: var(--interactive-ghost-text);
+    color: var(--color-slate-300);
     cursor: pointer;
     display: flex;
     justify-content: center;
@@ -815,7 +815,7 @@ $primary-font: "Motiva Sans Test", "Raleway", sans-serif;
       background 0.15s;
 
     &:hover {
-      background: var(--surface-hover);
+      background: var(--color-slate-800);
       border-color: var(--interactive-ghost-border);
       color: var(--interactive-ghost-text-strong);
     }
