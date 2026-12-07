@@ -13,6 +13,29 @@ import {
 } from "./helpers/editor";
 import { expectMarkupPreviewToContain, openPreview } from "./helpers/preview";
 
+test("keeps draft tabs above the toolbar at all breakpoints", async ({ page }) => {
+  await gotoApp(page);
+
+  for (const width of [375, 575, 768, 769, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tabs = page.locator(".editor-tabs");
+    const toolbar = page.locator(".editor-toolbar-header");
+    await expect(tabs).toBeVisible();
+    await expect(toolbar).toBeVisible();
+    const tabsBox = await tabs.boundingBox();
+    const toolbarBox = await toolbar.boundingBox();
+    expect(tabsBox!.y + tabsBox!.height).toBeLessThanOrEqual(toolbarBox!.y);
+
+    await switchToMarkup(page);
+    await expect(tabs).toBeVisible();
+    await switchToRichText(page);
+    await expect(toolbar).toBeVisible();
+    const restoredTabsBox = await tabs.boundingBox();
+    const restoredToolbarBox = await toolbar.boundingBox();
+    expect(restoredTabsBox!.y + restoredTabsBox!.height).toBeLessThanOrEqual(restoredToolbarBox!.y);
+  }
+});
+
 test("applies bold inside heading 1", async ({ page }) => {
   await gotoApp(page);
 
@@ -247,6 +270,16 @@ test("covers table insertion toolbar action", async ({ page }) => {
   await gotoApp(page);
 
   await clickToolbar(page, "table");
+  await richTextEditor(page).locator("td").first().click();
+  const tableButtons = page.locator(".table-menu-button");
+  await expect(tableButtons.first()).toBeVisible();
+  for (const button of await tableButtons.all()) {
+    await expect(button).toHaveAttribute("aria-label", /\S/);
+  }
+  await tableButtons.first().hover();
+  const tooltip = page.locator('main [role="tooltip"]', { hasText: "Add Row Above" });
+  await expect(tooltip).toHaveAttribute("aria-hidden", "false");
+  await expect(tooltip).toBeInViewport();
   await openPreview(page);
   await expectMarkupInputToContain(page, "[table]");
 });

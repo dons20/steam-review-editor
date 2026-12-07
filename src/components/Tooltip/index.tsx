@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import styles from "./Tooltip.module.scss";
 
@@ -55,6 +55,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
 }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [coords, setCoords] = useState<TooltipCoordinates | null>(null);
+  const [portalTarget, setPortalTarget] = useState<Element | null>(null);
   const triggerRef = useRef<HTMLElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -162,6 +163,8 @@ export const Tooltip: React.FC<TooltipProps> = ({
       if (triggerRef.current) {
         triggerRef.current.removeEventListener("mouseenter", handleMouseEnter);
         triggerRef.current.removeEventListener("mouseleave", handleMouseLeave);
+        triggerRef.current.removeEventListener("focus", handleMouseEnter);
+        triggerRef.current.removeEventListener("blur", handleMouseLeave);
       }
 
       // Attach event listeners to new node
@@ -169,12 +172,21 @@ export const Tooltip: React.FC<TooltipProps> = ({
         triggerRef.current = node;
         node.addEventListener("mouseenter", handleMouseEnter);
         node.addEventListener("mouseleave", handleMouseLeave);
+        node.addEventListener("focus", handleMouseEnter);
+        node.addEventListener("blur", handleMouseLeave);
       } else {
         triggerRef.current = null;
       }
     },
     [handleMouseEnter, handleMouseLeave]
   );
+
+  useLayoutEffect(() => {
+    const node = triggerRef.current;
+    if (node) {
+      setPortalTarget(node.closest("main, header, footer, nav, aside, [role='main'], [role='banner'], [role='contentinfo'], [role='navigation'], [role='complementary']") ?? document.querySelector("main") ?? document.body);
+    }
+  });
 
   // Update tooltip position when it becomes visible or window resizes
   useEffect(() => {
@@ -239,6 +251,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
         pointerEvents: "none",
       }}
       role="tooltip"
+      aria-hidden={!isVisible}
     >
       <div className={styles.tooltipContent}>{content}</div>
     </div>
@@ -247,7 +260,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   return (
     <>
       {trigger}
-      {createPortal(tooltipElement, document.body)}
+      {portalTarget && createPortal(tooltipElement, portalTarget)}
     </>
   );
 };

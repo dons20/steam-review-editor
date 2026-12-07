@@ -18,7 +18,7 @@ interface TableMenuButtonProps {
   onClick: () => void;
   disabled?: boolean;
   active?: boolean;
-  tooltip?: string;
+  tooltip: string;
   children: React.ReactNode;
 }
 
@@ -28,6 +28,7 @@ const TableMenuButton: React.FC<TableMenuButtonProps> = ({ onClick, disabled, ac
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={tooltip}
       className={`table-menu-button${active ? " is-active" : ""}`}
     >
       {children}

@@ -36,7 +36,6 @@
   // Mobile: sticky at bottom when scrolled past editor
   @media (max-width: 768px) {
     position: sticky;
-    grid-row: 2;
     z-index: 100;
     background-color: var(--ed-bg);
     border-bottom: 2px solid var(--ed-modebar-border);

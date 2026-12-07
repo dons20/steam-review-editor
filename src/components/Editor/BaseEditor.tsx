@@ -6,7 +6,7 @@ import { Bold, Italic, Underline, Strikethrough, Link, EyeOff } from "lucide-rea
 import { EditorProvider, useCurrentEditor } from "@tiptap/react";
 import TiptapUnderline from "@tiptap/extension-underline";
 import Placeholder from "@tiptap/extension-placeholder";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
 import { BubbleMenu } from "@tiptap/react/menus";
 import TiptapLink from "@tiptap/extension-link";
 import StarterKit from "@tiptap/starter-kit";
@@ -186,6 +186,7 @@ const BubbleMenuContent = () => {
           <button
             type="button"
             onClick={handleAddLink}
+            aria-label="Link"
             className={`bubble-menu-button ${editor.isActive("link") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-link"
           >
@@ -203,6 +204,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("bold") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-bold"
+            aria-label="Bold"
           >
             <Bold size={16} />
           </button>
@@ -218,6 +220,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("italic") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-italic"
+            aria-label="Italic"
           >
             <Italic size={16} />
           </button>
@@ -233,6 +236,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("underline") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-underline"
+            aria-label="Underline"
           >
             <Underline size={16} />
           </button>
@@ -248,6 +252,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("strike") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-strikethrough"
+            aria-label="Strikethrough"
           >
             <Strikethrough size={16} />
           </button>
@@ -263,6 +268,7 @@ const BubbleMenuContent = () => {
             }}
             className={`bubble-menu-button ${editor.isActive("spoiler") ? "is-active" : ""}`}
             data-testid="bubble-menu-inline-spoiler"
+            aria-label="Spoiler"
           >
             <EyeOff size={16} />
           </button>
@@ -276,9 +282,24 @@ const BubbleMenuContent = () => {
 interface BaseEditorProps {
   content?: string;
   onUpdate?: (html: string) => void;
+  documentKey: string;
 }
 
-const BaseEditor = ({ content, onUpdate }: BaseEditorProps) => {
+const DocumentLoader = ({ content, documentKey }: { content: string; documentKey: string }) => {
+  const { editor } = useCurrentEditor();
+  const loadedKey = React.useRef(documentKey);
+
+  React.useEffect(() => {
+    if (!editor || loadedKey.current === documentKey) return;
+    editor.commands.setContent(content, { emitUpdate: false });
+    editor.view.updateState(EditorState.create({ doc: editor.state.doc, plugins: editor.state.plugins }));
+    loadedKey.current = documentKey;
+  }, [editor, content, documentKey]);
+
+  return null;
+};
+
+const BaseEditor = ({ content = "", onUpdate, documentKey }: BaseEditorProps) => {
   const handleUpdate = ({ editor }: { editor: any }) => {
     const html = editor.getHTML();
 
@@ -288,21 +309,11 @@ const BaseEditor = ({ content, onUpdate }: BaseEditorProps) => {
     }
   };
 
-  // Fire once after mount so the preview is populated from restored content
-  // without requiring the user to make an edit first.
-  const handleCreate = ({ editor }: { editor: any }) => {
-    const html = editor.getHTML();
-    if (onUpdate && html && html !== "<p></p>") {
-      onUpdate(html);
-    }
-  };
-
   return (
     <PromptProvider>
       <EditorProvider
         extensions={extensions}
         content={content}
-        onCreate={handleCreate}
         onUpdate={handleUpdate}
         slotBefore={
           <div className="editor-toolbar-header">
@@ -316,6 +327,7 @@ const BaseEditor = ({ content, onUpdate }: BaseEditorProps) => {
           },
         }}
       >
+        <DocumentLoader content={content} documentKey={documentKey} />
         <BubbleMenuContent />
         <LinkBubbleMenu />
         <ImageBubbleMenu />

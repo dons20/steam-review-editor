@@ -13,6 +13,44 @@ import {
   typeInEditor,
 } from "./helpers/editor";
 
+test("names editor controls and keeps tooltips inside landmarks", async ({ page }) => {
+  await gotoApp(page);
+
+  const toolbarButtons = page.locator(".toolbar-button");
+  expect(await toolbarButtons.count()).toBeGreaterThan(0);
+  for (const button of await toolbarButtons.all()) {
+    await expect(button).toHaveAttribute("aria-label", /\S/);
+  }
+  for (const name of ["X", "GitHub", "Changelog"]) {
+    await expect(page.getByRole("contentinfo").getByRole("link", { name, exact: true })).toBeVisible();
+  }
+
+  const tooltips = page.locator('[role="tooltip"]');
+  expect(await tooltips.count()).toBeGreaterThan(0);
+  expect(await tooltips.evaluateAll(elements => elements.filter(element => !element.closest("main, header, footer, nav, aside")).map(element => element.textContent))).toEqual([]);
+
+  const bold = page.getByTestId("toolbar-bold");
+  const boldTooltip = page.locator('main [role="tooltip"]', { hasText: "Bold (Ctrl+B)" });
+  await expect(boldTooltip).toHaveAttribute("aria-hidden", "true");
+  await bold.focus();
+  await expect(boldTooltip).toHaveAttribute("aria-hidden", "false");
+  await expect(boldTooltip).toBeInViewport();
+  await bold.blur();
+  await expect(boldTooltip).toHaveAttribute("aria-hidden", "true");
+
+  const github = page.getByRole("link", { name: "GitHub", exact: true });
+  const githubTooltip = page.locator('footer [role="tooltip"]', { hasText: "GitHub" });
+  await github.hover();
+  await expect(githubTooltip).toHaveAttribute("aria-hidden", "false");
+  await expect(githubTooltip).toBeInViewport();
+
+  const drafts = page.getByRole("group", { name: "Review drafts" });
+  await expect(drafts.getByRole("button", { name: "Review 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "New tab" }).click();
+  await expect(drafts.getByRole("button", { name: "Review 1", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(drafts.getByRole("button", { name: "Review 2", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("highlights toolbar buttons for active marks and nodes at the cursor", async ({ page }) => {
   await gotoApp(page);
 
@@ -54,6 +92,9 @@ test("shows the inline bubble menu for text selections and reflects active mark 
   await selectAllEditorContent(page);
 
   await expect(page.getByTestId("bubble-menu-inline")).toBeVisible();
+  for (const button of await page.getByTestId("bubble-menu-inline").getByRole("button").all()) {
+    await expect(button).toHaveAttribute("aria-label", /\S/);
+  }
   await expectBubbleButtonActive(page, "bubble-menu-inline-bold");
   await expectToolbarActive(page, "bold");
 });
